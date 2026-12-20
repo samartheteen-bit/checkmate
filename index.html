@@ -1,54 +1,81 @@
+
 <!DOCTYPE html>
 <html>
 <head>
-<title>My Chess Game</title>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Checkmate Chess</title>
+
 <style>
 body {
-  background: #202b3c;
+  background: #172033;
   color: white;
-  text-align: center;
   font-family: Arial;
+  text-align: center;
+  margin: 20px;
 }
+
 h1 { color: gold; }
+
 #board {
   display: grid;
   grid-template-columns: repeat(8, 1fr);
-  width: min(90vw, 480px);
+  width: min(94vw, 480px);
   margin: 20px auto;
+  border: 5px solid #333;
 }
+
 .square {
   aspect-ratio: 1;
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  font-size: clamp(25px, 8vw, 48px);
+  display: grid;
+  place-items: center;
+  font-size: clamp(24px, 8vw, 48px);
+  border: none;
   cursor: pointer;
-  border: 0;
+  padding: 0;
 }
+
 .light { background: #eee; }
 .dark { background: #779566; }
-.selected { outline: 4px solid yellow; }
+
+.selected {
+  outline: 4px solid yellow;
+  outline-offset: -4px;
+}
+
+.possible {
+  box-shadow: inset 0 0 0 5px #38a169;
+}
+
 button, select {
   padding: 10px;
   margin: 5px;
+  border-radius: 7px;
   cursor: pointer;
+}
+
+#status {
+  font-size: 18px;
+  font-weight: bold;
 }
 </style>
 </head>
+
 <body>
 
-<h1>♟ MY CHESS GAME ♟</h1>
-<p>Play chess and challenge your friends!</p>
+<h1>♟ CHECKMATE ♟</h1>
+<p>Welcome to your chess arena!</p>
 
 <select id="mode">
-<option value="local">Two Players</option>
-<option value="computer">Play Computer</option>
+  <option value="local">Two Players</option>
+  <option value="computer">Play Computer</option>
 </select>
 
 <div id="board"></div>
 
 <button onclick="restart()">Restart</button>
 <button onclick="undo()">Undo</button>
+<button onclick="flip()">Flip Board</button>
 
 <p id="status">White to move</p>
 
@@ -56,9 +83,14 @@ button, select {
 
 <script>
 const game = new Chess();
+
 const board = document.getElementById("board");
+const statusText = document.getElementById("status");
+const mode = document.getElementById("mode");
+
 let selected = null;
-let history = [];
+let legalMoves = [];
+let flipped = false;
 
 const pieces = {
   wk:"♔", wq:"♕", wr:"♖",
@@ -70,85 +102,163 @@ const pieces = {
 function draw() {
   board.innerHTML = "";
 
-  for(let r=0;r<8;r++) {
-    for(let c=0;c<8;c++) {
-      const sq = "abcdefgh"[c] + (8-r);
-      const p = game.get(sq);
-      const el = document.createElement("button");
+  for(let row = 0; row < 8; row++) {
+    for(let col = 0; col < 8; col++) {
 
-      el.className = "square " +
-        ((r+c)%2 ? "dark" : "light");
+      const r = flipped ? 7-row : row;
+      const c = flipped ? 7-col : col;
 
-      if(selected === sq) el.classList.add("selected");
+      const square = "abcdefgh"[c] + (8-r);
+      const piece = game.get(square);
 
-      el.textContent = p ? pieces[p.color+p.type] : "";
-      el.onclick = () => clickSquare(sq);
+      const button = document.createElement("button");
 
-      board.appendChild(el);
+      button.className =
+        "square " + ((r+c)%2 === 0 ? "light" : "dark");
+
+      if(square === selected) {
+        button.classList.add("selected");
+      }
+
+      if(legalMoves.some(m => m.to === square)) {
+        button.classList.add("possible");
+      }
+
+      button.textContent =
+        piece ? pieces[piece.color + piece.type] : "";
+
+      button.onclick = () => selectSquare(square);
+
+      board.appendChild(button);
     }
   }
 
-  let status = game.is_checkmate()
-    ? "Checkmate!"
-    : game.is_stalemate()
-    ? "Draw!"
-    : game.turn() === "w"
-    ? "White to move"
-    : "Black to move";
-
-  document.getElementById("status").textContent = status;
+  if(game.in_checkmate()) {
+    statusText.textContent =
+      "CHECKMATE! " +
+      (game.turn() === "w" ? "Black" : "White") +
+      " wins!";
+  }
+  else if(game.in_stalemate() || game.in_draw()) {
+    statusText.textContent = "Game drawn!";
+  }
+  else {
+    statusText.textContent =
+      (game.turn() === "w" ? "White" : "Black") +
+      " to move" +
+      (game.in_check() ? " — CHECK!" : "");
+  }
 }
 
-function clickSquare(sq) {
-  if(game.is_game_over()) return;
+function selectSquare(square) {
+
+  if(game.game_over()) return;
+
+  if(mode.value === "computer" && game.turn() === "b") {
+    return;
+  }
 
   if(selected) {
-    const move = game.move({
-      from:selected,
-      to:sq,
-      promotion:"q"
-    });
 
-    if(move) {
-      history.push(move);
+    const possible = legalMoves.find(m => m.to === square);
+
+    if(possible) {
+      let promotion = "q";
+
+      if(possible.promotion) {
+        const choice = prompt(
+          "Promote to q, r, b or n?",
+          "q"
+        );
+
+        promotion = ["q","r","b","n"].includes(
+          (choice || "q").toLowerCase()
+        ) ? choice.toLowerCase() : "q";
+      }
+
+      game.move({
+        from: selected,
+        to: square,
+        promotion: promotion
+      });
+
       selected = null;
+      legalMoves = [];
+
       draw();
 
-      if(document.getElementById("mode").value === "computer"
-        && game.turn() === "b" && !game.is_game_over()) {
-        setTimeout(computerMove, 400);
+      if(mode.value === "computer" &&
+         !game.game_over()) {
+        setTimeout(computerMove, 500);
       }
+
       return;
     }
   }
 
-  const p = game.get(sq);
-  if(p && p.color === game.turn()) {
-    selected = sq;
+  const piece = game.get(square);
+
+  if(piece && piece.color === game.turn()) {
+    selected = square;
+    legalMoves = game.moves({
+      square: square,
+      verbose: true
+    });
   } else {
     selected = null;
+    legalMoves = [];
   }
 
   draw();
 }
 
 function computerMove() {
-  const moves = game.moves();
-  if(!moves.length) return;
+  if(game.game_over() || game.turn() !== "b") return;
 
-  const move = moves[Math.floor(Math.random()*moves.length)];
+  const moves = game.moves();
+
+  if(moves.length === 0) return;
+
+  const move = moves[
+    Math.floor(Math.random() * moves.length)
+  ];
+
   game.move(move);
+
   draw();
 }
 
 function restart() {
   game.reset();
-  history = [];
   selected = null;
+  legalMoves = [];
   draw();
 }
 
 function undo() {
-  if(game.history().length) {
-    game.undo(
+  if(game.history().length === 0) return;
 
+  game.undo();
+
+  if(mode.value === "computer" &&
+     game.history().length > 0) {
+    game.undo();
+  }
+
+  selected = null;
+  legalMoves = [];
+  draw();
+}
+
+function flip() {
+  flipped = !flipped;
+  draw();
+}
+
+mode.onchange = restart;
+
+draw();
+</script>
+
+</body>
+</html>
