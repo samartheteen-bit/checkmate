@@ -234,7 +234,8 @@ function restart() {
   legalMoves = [];
   draw();
 }
-
+window.restart = restart;
+window.undo = undo;
 function undo() {
   if(game.history().length === 0) return;
 
