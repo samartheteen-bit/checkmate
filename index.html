@@ -1,4 +1,3 @@
-
 <!DOCTYPE html>
 <html>
 <head>
@@ -151,18 +150,5 @@ function restart() {
 
 function undo() {
   if(game.history().length) {
-    game.undo();
-    if(document.getElementById("mode").value === "computer"
-      && game.turn() === "b" && game.history().length) {
-      game.undo();
-    }
-    selected = null;
-    draw();
-  }
-}
+    game.undo(
 
-draw();
-</script>
-
-</body>
-</html>
