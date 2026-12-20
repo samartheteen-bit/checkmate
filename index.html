@@ -8,11 +8,20 @@
 
 <style>
 body {
+  body {
   background: #172033;
   color: white;
-  font-family: Arial;
+  font-family: 'Poppins', sans-serif;
   text-align: center;
   margin: 20px;
+}
+
+h1 {
+  color: #facc15;
+  font-size: 36px;
+  font-weight: 800;
+  letter-spacing: 2px;
+}
 }
 
 h1 { color: gold; }
@@ -241,19 +250,123 @@ else {
 }
 
 function computerMove() {
-  if(game.game_over() || game.turn() !== "b") return;
+  
+function evaluateBoard() {
+  const values = {
+    p: 100,
+    n: 320,
+    b: 330,
+    r: 500,
+    q: 900,
+    k: 20000
+  };
 
-  const moves = game.moves();
+  let score = 0;
+  const boardState = game.board();
 
-  if(moves.length === 0) return;
+  for (let r = 0; r < 8; r++) {
+    for (let c = 0; c < 8; c++) {
+      const piece = boardState[r][c];
+      if (!piece) continue;
 
-  const move = moves[
-    Math.floor(Math.random() * moves.length)
-  ];
+      let value = values[piece.type];
 
-  game.move(move);
+      // Encourage control of the centre
+      const centre = 3.5 - (
+        Math.abs(3.5-r) + Math.abs(3.5-c)
+      ) / 2;
+
+      if (piece.type !== "k") {
+        value += centre * 10;
+      }
+
+      score += piece.color === "w" ? value : -value;
+    }
+  }
+
+  return score;
+}
+
+function minimax(depth, alpha, beta) {
+  if (depth === 0 || game.game_over()) {
+    if (game.in_checkmate()) {
+      return game.turn() === "w" ? -100000 : 100000;
+    }
+    return evaluateBoard();
+  }
+
+  const moves = game.moves({ verbose: true });
+
+  // Consider captures first
+  moves.sort((a, b) =>
+    (b.captured ? 1 : 0) - (a.captured ? 1 : 0)
+  );
+
+  const maximizing = game.turn() === "w";
+
+  let best = maximizing ? -Infinity : Infinity;
+
+  for (const move of moves) {
+    game.move({
+      from: move.from,
+      to: move.to,
+      promotion: move.promotion || "q"
+    });
+
+    const score = minimax(depth - 1, alpha, beta);
+
+    game.undo();
+
+    if (maximizing) {
+      best = Math.max(best, score);
+      alpha = Math.max(alpha, best);
+    } else {
+      best = Math.min(best, score);
+      beta = Math.min(beta, best);
+    }
+
+    if (beta <= alpha) break;
+  }
+
+  return best;
+}
+
+function computerMove() {
+  if (game.game_over() || game.turn() !== "b") return;
+
+  const moves = game.moves({ verbose: true });
+
+  let bestScore = Infinity;
+  let bestMove = null;
+
+  for (const move of moves) {
+    game.move({
+      from: move.from,
+      to: move.to,
+      promotion: move.promotion || "q"
+    });
+
+    const score = minimax(2, -Infinity, Infinity);
+
+    game.undo();
+
+    if (score < bestScore) {
+      bestScore = score;
+      bestMove = move;
+    }
+  }
+
+  if (bestMove) {
+    game.move({
+      from: bestMove.from,
+      to: bestMove.to,
+      promotion: bestMove.promotion || "q"
+    });
+  }
 
   draw();
+}
+
 }
 
 function restart() {
