@@ -185,7 +185,35 @@ function selectSquare(square) {
       selected = null;
       legalMoves = [];
 
-      draw();
+      draw(
+if (game.in_checkmate()) {
+  const winner = game.turn() === "w" ? "BLACK" : "WHITE";
+
+  statusText.innerHTML =
+    "🏆 CHECKMATE! " + winner + " WINS! 🏆";
+
+  statusText.style.color = "gold";
+}
+else if (game.in_stalemate() || game.in_draw()) {
+  statusText.innerHTML = "🤝 GAME DRAWN!";
+  statusText.style.color = "white";
+}
+else if (game.in_check()) {
+  statusText.innerHTML =
+    "⚠️ CHECK! " +
+    (game.turn() === "w" ? "WHITE" : "BLACK") +
+    " MUST MOVE!";
+
+  statusText.style.color = "orange";
+}
+else {
+  statusText.innerHTML =
+    (game.turn() === "w" ? "WHITE" : "BLACK") +
+    " TO MOVE";
+
+  statusText.style.color = "white";
+}
+);
 
       if(mode.value === "computer" &&
          !game.game_over()) {
