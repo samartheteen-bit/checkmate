@@ -1,0 +1,168 @@
+
+<!DOCTYPE html>
+<html>
+<head>
+<title>My Chess Game</title>
+<style>
+body {
+  background: #202b3c;
+  color: white;
+  text-align: center;
+  font-family: Arial;
+}
+h1 { color: gold; }
+#board {
+  display: grid;
+  grid-template-columns: repeat(8, 1fr);
+  width: min(90vw, 480px);
+  margin: 20px auto;
+}
+.square {
+  aspect-ratio: 1;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  font-size: clamp(25px, 8vw, 48px);
+  cursor: pointer;
+  border: 0;
+}
+.light { background: #eee; }
+.dark { background: #779566; }
+.selected { outline: 4px solid yellow; }
+button, select {
+  padding: 10px;
+  margin: 5px;
+  cursor: pointer;
+}
+</style>
+</head>
+<body>
+
+<h1>♟ MY CHESS GAME ♟</h1>
+<p>Play chess and challenge your friends!</p>
+
+<select id="mode">
+<option value="local">Two Players</option>
+<option value="computer">Play Computer</option>
+</select>
+
+<div id="board"></div>
+
+<button onclick="restart()">Restart</button>
+<button onclick="undo()">Undo</button>
+
+<p id="status">White to move</p>
+
+<script src="https://cdnjs.cloudflare.com/ajax/libs/chess.js/0.10.3/chess.min.js"></script>
+
+<script>
+const game = new Chess();
+const board = document.getElementById("board");
+let selected = null;
+let history = [];
+
+const pieces = {
+  wk:"♔", wq:"♕", wr:"♖",
+  wb:"♗", wn:"♘", wp:"♙",
+  bk:"♚", bq:"♛", br:"♜",
+  bb:"♝", bn:"♞", bp:"♟"
+};
+
+function draw() {
+  board.innerHTML = "";
+
+  for(let r=0;r<8;r++) {
+    for(let c=0;c<8;c++) {
+      const sq = "abcdefgh"[c] + (8-r);
+      const p = game.get(sq);
+      const el = document.createElement("button");
+
+      el.className = "square " +
+        ((r+c)%2 ? "dark" : "light");
+
+      if(selected === sq) el.classList.add("selected");
+
+      el.textContent = p ? pieces[p.color+p.type] : "";
+      el.onclick = () => clickSquare(sq);
+
+      board.appendChild(el);
+    }
+  }
+
+  let status = game.is_checkmate()
+    ? "Checkmate!"
+    : game.is_stalemate()
+    ? "Draw!"
+    : game.turn() === "w"
+    ? "White to move"
+    : "Black to move";
+
+  document.getElementById("status").textContent = status;
+}
+
+function clickSquare(sq) {
+  if(game.is_game_over()) return;
+
+  if(selected) {
+    const move = game.move({
+      from:selected,
+      to:sq,
+      promotion:"q"
+    });
+
+    if(move) {
+      history.push(move);
+      selected = null;
+      draw();
+
+      if(document.getElementById("mode").value === "computer"
+        && game.turn() === "b" && !game.is_game_over()) {
+        setTimeout(computerMove, 400);
+      }
+      return;
+    }
+  }
+
+  const p = game.get(sq);
+  if(p && p.color === game.turn()) {
+    selected = sq;
+  } else {
+    selected = null;
+  }
+
+  draw();
+}
+
+function computerMove() {
+  const moves = game.moves();
+  if(!moves.length) return;
+
+  const move = moves[Math.floor(Math.random()*moves.length)];
+  game.move(move);
+  draw();
+}
+
+function restart() {
+  game.reset();
+  history = [];
+  selected = null;
+  draw();
+}
+
+function undo() {
+  if(game.history().length) {
+    game.undo();
+    if(document.getElementById("mode").value === "computer"
+      && game.turn() === "b" && game.history().length) {
+      game.undo();
+    }
+    selected = null;
+    draw();
+  }
+}
+
+draw();
+</script>
+
+</body>
+</html>
